@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Espanhol (México)**: a janela, as notificações, a bandeja e os nomes das pastas da montagem
+  seguem `LANG`/`LC_ALL` quando o sistema está em espanhol (`es`), como já acontecia com pt-BR. As
+  traduções ficam em `locales/es-MX/` (`main.ftl`, `ui.ftl` e `gerasync.ftl`), com as mesmas chaves e
+  variáveis dos outros idiomas.
+
 ## [1.4.3] - 2026-11-15
 
 ### Corrigido

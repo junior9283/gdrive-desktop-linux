@@ -22,7 +22,7 @@ function sources(dir = ui) {
   });
 }
 
-test('toda chave usada nas telas existe nos dois idiomas', () => {
+test('toda chave usada nas telas existe nos três idiomas', () => {
   const used = new Set();
   for (const file of sources()) {
     for (const [, key] of readFileSync(file, 'utf8').matchAll(/\bt\('([a-z0-9-]+)'/g)) used.add(key);
@@ -50,7 +50,7 @@ test('toda chave usada nas telas existe nos dois idiomas', () => {
   for (const block of ['stream', 'sync', 'offline']) {
     used.add(`onboarding-intro-${block}-title`).add(`onboarding-intro-${block}-text`);
   }
-  for (const lang of ['pt-BR', 'en']) {
+  for (const lang of ['pt-BR', 'en', 'es-MX']) {
     const messages = locale(lang);
     const missing = [...used].filter((key) => !(key in messages));
     assert.deepEqual(missing, [], lang);

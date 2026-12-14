@@ -391,6 +391,7 @@ mod tests {
         for locale in [
             include_str!("../../../locales/pt-BR/main.ftl"),
             include_str!("../../../locales/en/main.ftl"),
+            include_str!("../../../locales/es-MX/main.ftl"),
         ] {
             for action in Action::ALL {
                 let keys = [

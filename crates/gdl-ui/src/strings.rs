@@ -5,7 +5,7 @@ use serde::Serialize;
 /// O que o comando `strings` entrega à tela.
 #[derive(Debug, Clone, Serialize)]
 pub struct UiStrings {
-    /// O idioma (`pt-BR` ou `en`), para o `Intl` do JavaScript.
+    /// O idioma (`pt-BR`, `en` ou `es-MX`), para o `Intl` do JavaScript.
     pub locale: &'static str,
     /// O arquivo `ui.ftl` desse idioma.
     pub source: &'static str,
@@ -41,5 +41,8 @@ mod tests {
         assert_eq!(pt.locale, "pt-BR");
         assert!(pt.source.contains("about-version = Versão"));
         assert_eq!(UiStrings::new("de_DE").locale, "en");
+        let es = UiStrings::new("es_MX.UTF-8");
+        assert_eq!(es.locale, "es-MX");
+        assert!(es.source.contains("about-version = Versión"));
     }
 }

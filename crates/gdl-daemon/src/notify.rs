@@ -724,7 +724,7 @@ mod tests {
     #[test]
     fn remaining_notes_name_what_happened() {
         use gdl_engine::events::DeniedAction;
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let note = |event| for_event(&event, &i18n).unwrap();
             for action in [
@@ -783,7 +783,7 @@ mod tests {
 
     #[test]
     fn suspicious_activity_offers_the_three_choices() {
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let note = for_event(&EngineEvent::SuspiciousActivity, &i18n).unwrap();
             assert_eq!(note.kind_id, "suspicious-activity");
@@ -800,7 +800,7 @@ mod tests {
 
     #[test]
     fn lost_found_note_offers_move_all() {
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let event = EngineEvent::LostAndFound {
                 path: "/x/nota.txt".into(),
@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn new_version_note_opens_the_release() {
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let note = new_version("1.2.3", false, &i18n);
             assert!(note.body.contains("1.2.3"), "{lang}: {note:?}");
@@ -832,7 +832,7 @@ mod tests {
 
     #[test]
     fn installable_version_offers_update_now_and_later() {
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let note = new_version("1.2.3", true, &i18n);
             assert_eq!(note.action.as_ref().unwrap().0, START_UPDATE);
@@ -856,7 +856,7 @@ mod tests {
             UpgradeError::Verify(crate::upgrade::verify::VerifyError::Mismatch),
             UpgradeError::Install("x".into()),
         ];
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let notes = steps
                 .iter()
@@ -874,7 +874,7 @@ mod tests {
 
     #[test]
     fn every_optional_kind_has_a_label() {
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             for kind in OPTIONAL_KINDS {
                 let key = format!("notify-kind-{kind}");
@@ -885,7 +885,7 @@ mod tests {
 
     #[test]
     fn device_notes_replace_each_other_and_have_texts() {
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let ask = device_ask("AAAA", "FOTOS", &i18n);
             let done = device_done("AAAA", "FOTOS", None, &i18n);

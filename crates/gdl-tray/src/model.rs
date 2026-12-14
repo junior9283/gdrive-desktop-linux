@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn update_item_disabled_while_installing() {
-        for lang in ["pt_BR", "en"] {
+        for lang in ["pt_BR", "en", "es_MX"] {
             let i18n = I18n::new(lang);
             let mut seen = Vec::new();
             for step in ["downloading", "waiting-password", "installing"] {

@@ -13,7 +13,7 @@ export async function render({ api, t, locale }) {
   ]);
   return el(
     'div',
-    {},
+    { class: 'view-stack' },
     el('p', {}, t(...offlineText(summary, locale))),
     items.length
       ? el('ul', { class: 'list' }, items.slice(0, SHOWN).map((item) =>

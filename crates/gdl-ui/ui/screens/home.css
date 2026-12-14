@@ -113,6 +113,38 @@
   gap: 12px;
 }
 
+/* Os cartões do Início têm três faixas (título, texto e ação). O `subgrid` divide as três faixas
+   na mesma altura em todos os cartões da linha — a divisão invisível que mantém os textos e os
+   botões alinhados mesmo quando uma tradução quebra em mais linhas. Sem `subgrid`, fica o
+   `margin-top: auto` do botão em `base.css`. */
+@supports (grid-template-rows: subgrid) {
+  .cards .card {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-items: start;
+    justify-items: start;
+  }
+
+  .cards .card > button.text {
+    margin-top: 0;
+    align-self: start;
+    justify-self: center;
+  }
+}
+
+/* Uma visão em pilha: os parágrafos, a lista e o botão da tela com o ritmo das Preferências
+   (12 px), em vez de tudo encostado. O botão não estica como as listas. */
+.view-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.view-stack > button {
+  align-self: flex-start;
+}
+
 .card.signed-out {
   align-items: center;
   text-align: center;

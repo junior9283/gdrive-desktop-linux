@@ -25,7 +25,7 @@ export async function render({ api, t }) {
     : el('p', { class: 'empty' }, t('drives-empty'));
   return el(
     'div',
-    {},
+    { class: 'view-stack' },
     list,
     el('button', { class: 'tonal manage-shared-drives', onclick: () =>
       api.openScreen('shared-drives', currentAccount()) }, t('more-shared-drives')),

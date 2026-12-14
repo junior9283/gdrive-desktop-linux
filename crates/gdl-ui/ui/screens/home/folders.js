@@ -7,7 +7,7 @@ import { folderItems } from '../folder-actions.js';
 export async function render(ctx) {
   const { api, t, home } = ctx;
   const folders = await api.call('local_folders');
-  return el('div', {},
+  return el('div', { class: 'view-stack' },
     el('ul', { class: 'local-folders' }, folderItems(ctx, folders, home.status.accounts.length > 1)),
     el('button', { class: 'filled', onclick: () => api.openScreen('preferences', 'computer') }, t('pref-add-folder')));
 }

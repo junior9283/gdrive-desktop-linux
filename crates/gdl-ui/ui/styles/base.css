@@ -266,6 +266,13 @@ select:disabled {
   margin: 0;
 }
 
+/* O botão do cartão fica no pé e centralizado, alinhado entre os cartões da mesma linha (o espaço
+   que sobra é a divisão invisível entre o conteúdo e a ação). */
+.card > button.text {
+  margin-top: auto;
+  align-self: center;
+}
+
 /* Menus suspensos. */
 .menu {
   position: fixed;

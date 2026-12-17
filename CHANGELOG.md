@@ -7,6 +7,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Segurança (dependências)**: atualização do Tauri 2.13.1, GTK 0.19 e da pilha GLib 0.22
+  (`webkit2gtk` 3.1), corrigindo o aviso `GHSA-wrw7-89jp-8q8g` de `glib::VariantStrIter` (afetava
+  `glib` < 0.20.0). O `glib` 0.18.5 sai do `Cargo.lock`.
+- **Segurança (CodeQL)**: o despacho de ações da janela (`home/more.js`) e de abas das Preferências
+  (`preferences.js`) passou a usar comparações fixas em vez de procurar funções pelo argumento da
+  janela, fechando `js/unvalidated-dynamic-method-call`.
+
 ## [1.4.3] - 2026-11-15
 
 ### Corrigido

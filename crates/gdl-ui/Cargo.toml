@@ -16,10 +16,10 @@ ashpd = { workspace = true, features = ["file_chooser"] }
 futures-util.workspace = true
 gdl-common.workspace = true
 gdl-ipc.workspace = true
-gtk = "0.18"
+gtk = "0.19"
 serde.workspace = true
 serde_json.workspace = true
-tauri = "2.12"
+tauri = "2.13"
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

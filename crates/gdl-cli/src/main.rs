@@ -128,9 +128,17 @@ async fn main() -> ExitCode {
     }
 }
 
+/// Um ponteiro `.gdoc`/`.gsheet` é um JSON minúsculo; qualquer coisa maior é lixo ou um arquivo
+/// forjado para consumir memória. O limite vale antes de ler.
+const MAX_POINTER_BYTES: u64 = 64 * 1024;
+
 fn open_pointer(file: &Path, i18n: &I18n) -> Res {
     let not_pointer =
         || failed(i18n.tr("cli-not-pointer", &[("path", &file.display().to_string())]));
+    let size = std::fs::metadata(file).map_err(failed)?.len();
+    if size > MAX_POINTER_BYTES {
+        return Err(not_pointer());
+    }
     let json = std::fs::read(file).map_err(failed)?;
     // O endereço sai do ID, nunca do campo `url`: um ponteiro forjado não abre outra coisa.
     let id = pointer_doc_id(&json).ok_or_else(not_pointer)?;

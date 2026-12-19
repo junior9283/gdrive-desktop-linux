@@ -7,6 +7,22 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Sincronização de pastas**: um conflito no modo backup não sobrescreve mais a versão do Drive
+  numa edição local posterior; downloads e subidas conferem tamanho e md5; renomeações locais entram
+  na vigia de atividade suspeita; pastas que contêm ou estão dentro da cache, configuração, estado ou
+  miniaturas do app são recusadas.
+- **MCP/D-Bus**: mover uma pasta para o Drive (`MoveToDrive`) valida no serviço que ela é visível
+  dentro da pasta pessoal, e não só no cliente MCP.
+- **CLI**: `open-pointer` recusa ponteiros maiores que 64 KiB antes de lê-los.
+
+### Segurança
+
+- Dependências atualizadas: `serde_json` 1.0.157, `url` 2.5.9, `cookie` 0.18.4 e `rustix` 1.1.6.
+- Release: ações de terceiros fixadas no commit (SHA) e `permissions` de leitura no CI; os segredos
+  do GeraSync ficaram só no passo de empacotamento, não no job inteiro.
+
 ## [1.4.3] - 2026-11-15
 
 ### Corrigido

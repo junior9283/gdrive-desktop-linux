@@ -74,9 +74,18 @@ impl Daemon {
         let refused = |why: &str| ServiceError::Refused(why.into());
         let engine = self.account_engine(account).await?;
         let mount = self.mount_point(account).await?;
+        let local_path = Path::new(path);
         // Um link no lugar da pasta: mover o alvo dele deixaria o link apontando para outro.
-        if std::fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink()) {
+        if std::fs::symlink_metadata(local_path).is_ok_and(|m| m.is_symlink()) {
             return Err(refused("missing"));
+        }
+        // A restrição de segurança fica no serviço, não só no cliente MCP: qualquer chamada
+        // direta ao D-Bus também só pode mover uma pasta visível dentro da pasta pessoal.
+        if std::fs::symlink_metadata(local_path).is_err() {
+            return Err(refused("missing"));
+        }
+        if !gdl_common::paths::visible_in_home(local_path, &self.config.home) {
+            return Err(refused("not-allowed"));
         }
         // Medir a pasta e perguntar a cota ao Drive não dependem um do outro.
         let (checked, about) = tokio::join!(self.check(Path::new(path), None), engine.about());

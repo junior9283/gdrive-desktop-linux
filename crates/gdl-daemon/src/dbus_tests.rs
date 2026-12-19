@@ -2881,6 +2881,39 @@ fn local_folder(h: &Harness, name: &str) -> PathBuf {
 /// Levar uma pasta com links para o Drive deixaria os links para trás (a cópia só leva arquivos
 /// comuns): o serviço recusa sem mexer em nada.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn local_folders_cannot_overlap_app_managed_paths() {
+    let h = Harness::new().await;
+    h.logged_in().await;
+    let paths = h.paths();
+    for dir in [
+        &paths.config_dir,
+        &paths.state_dir,
+        &paths.cache_dir,
+        &paths.thumbnails_dir,
+    ] {
+        std::fs::create_dir_all(dir).unwrap();
+        let err = h
+            .proxy
+            .add_local_folder("", dir.to_str().unwrap(), false)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, ServiceError::Refused(_)),
+            "{} deveria ser recusada: {err:?}",
+            dir.display()
+        );
+    }
+    let nested = paths.config_dir.join("app");
+    std::fs::create_dir_all(&nested).unwrap();
+    let err = h
+        .proxy
+        .add_local_folder("", nested.to_str().unwrap(), false)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, ServiceError::Refused(_)), "{err:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn mcp_add_folder_refuses_links() {
     let h = Harness::new().await;
     h.logged_in().await;

@@ -1,7 +1,7 @@
 //! Diretórios do app (padrão XDG).
 
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::brand::PACKAGE;
 
@@ -34,6 +34,22 @@ pub fn exe_dir() -> Option<PathBuf> {
 /// Os relatórios de falha dos programas (`<state_dir>/crashes`).
 pub fn crashes_dir(state_dir: &Path) -> PathBuf {
     state_dir.join("crashes")
+}
+
+/// `path` (seguindo links) é uma pasta dentro de `home`, sem nenhum nome oculto no caminho:
+/// um assistente, ou um texto que o engane, não leva ao Drive `~/.ssh`, `~/.gnupg`, `~/.config`
+/// nem nada fora da pasta pessoal.
+pub fn visible_in_home(path: &Path, home: &Path) -> bool {
+    let (Ok(path), Ok(home)) = (path.canonicalize(), home.canonicalize()) else {
+        return false;
+    };
+    path.strip_prefix(&home).is_ok_and(|inside| {
+        inside.components().next().is_some()
+            && inside.components().all(|c| match c {
+                Component::Normal(name) => !name.to_string_lossy().starts_with('.'),
+                _ => false,
+            })
+    })
 }
 
 /// Uma pasta do usuário do `user-dirs.dirs` (`kind` como `DOWNLOAD` ou `DESKTOP`), já com o
@@ -209,6 +225,27 @@ mod tests {
         assert_eq!(p.state_dir, under("state"));
         assert_eq!(p.etc_dir, under("etc"));
         assert_eq!(p.thumbnails_dir, PathBuf::from("/tmp/x/cache/thumbnails"));
+    }
+
+    #[test]
+    fn visible_in_home_rejects_hidden_outside_links_and_home_itself() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let docs = home.join("Documentos");
+        let hidden = home.join(".ssh");
+        let outside = tmp.path().join("fora");
+        for dir in [&docs, &hidden, &outside] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let link = home.join("Chaves");
+        std::os::unix::fs::symlink(&hidden, &link).unwrap();
+
+        assert!(visible_in_home(&docs, &home));
+        assert!(!visible_in_home(&home, &home));
+        assert!(!visible_in_home(&hidden, &home));
+        assert!(!visible_in_home(&link, &home), "segue o link e vê a oculta");
+        assert!(!visible_in_home(&outside, &home));
+        assert!(!visible_in_home(&home.join("nao-existe"), &home));
     }
 
     #[test]

@@ -286,6 +286,28 @@ async fn stream_move_undoes_on_failure() {
 
 /// Um assistente (ou um texto que o engane) não leva ao Drive pastas ocultas, como as chaves de
 /// `~/.ssh`, nem nada fora da pasta pessoal.
+/// A validação de pasta visível dentro de `$HOME` fica no serviço: chamar `MoveToDrive` direto
+/// pelo D-Bus com `.ssh` ou uma pasta de fora também é recusado, não só pelo cliente MCP.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn direct_dbus_move_to_drive_refuses_hidden_and_outside_folders() {
+    let h = Harness::new().await;
+    h.logged_in().await;
+    let ssh = h.home.join(".ssh");
+    let outside = h.paths().data_home.join("fora");
+    for dir in [&ssh, &outside] {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("chave"), "segredo").unwrap();
+        let err = h
+            .proxy
+            .move_to_drive("", dir.to_str().unwrap(), "")
+            .await
+            .unwrap_err();
+        assert_eq!(err.short_name(), "Refused", "{err:?}");
+        assert!(err.to_string().contains("not-allowed"), "{err}");
+        assert!(dir.join("chave").is_file(), "a pasta não foi tocada");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn agent_cannot_add_hidden_or_outside_folders() {
     let h = Harness::new().await;

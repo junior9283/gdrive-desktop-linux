@@ -1,6 +1,6 @@
 //! As ferramentas do app para clientes MCP, sobre o D-Bus do serviço (`ServiceProxy`).
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use gdl_ipc::{ServiceError, ServiceProxy};
 use serde_json::{Map, Value, json};
@@ -65,7 +65,7 @@ impl DriveTools {
     async fn add_folder(&self, args: &Args) -> Result<Value, ToolError> {
         let path = args.text("path")?;
         let account = args.optional("account_id")?;
-        if !visible_in_home(Path::new(path), &self.home) {
+        if !gdl_common::paths::visible_in_home(Path::new(path), &self.home) {
             return Err(ToolError::Failed(format!(
                 "not-allowed: only visible folders inside {} can be added",
                 self.home.display()
@@ -193,22 +193,6 @@ impl Tools for DriveTools {
             _ => Err(ToolError::Unknown),
         }
     }
-}
-
-/// `path` (seguindo links) é uma pasta dentro de `home`, sem nenhum nome oculto no caminho: um
-/// assistente, ou um texto que o engane, não leva ao Drive `~/.ssh`, `~/.gnupg`, `~/.config` nem
-/// nada fora da pasta pessoal.
-fn visible_in_home(path: &Path, home: &Path) -> bool {
-    let (Ok(path), Ok(home)) = (path.canonicalize(), home.canonicalize()) else {
-        return false;
-    };
-    path.strip_prefix(&home).is_ok_and(|inside| {
-        inside.components().next().is_some()
-            && inside.components().all(|c| match c {
-                Component::Normal(name) => !name.to_string_lossy().starts_with('.'),
-                _ => false,
-            })
-    })
 }
 
 fn schema(properties: Value, required: &[&str]) -> Value {

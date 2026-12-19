@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 # As bibliotecas da janela (os pré-requisitos do Tauri 2 para Debian/Ubuntu e a libdbus do tao),
 # o FUSE 3 da montagem e o desktop-file-validate do teste de instalação.
 env:
@@ -28,14 +31,16 @@ jobs:
     env:
       GERASYNC_ALLOW_FAKE_CREDS: ${{ matrix.fake }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Dependências do sistema
         run: |
           sudo apt-get update
           sudo apt-get install -y $SYSTEM_DEPS
           sudo chmod 666 /dev/fuse
       # Lê a versão e os componentes do rust-toolchain.toml (fonte única) e já faz cache.
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
       - name: Formatação
         if: matrix.flavor == 'default'
         run: cargo fmt --all --check
@@ -48,9 +53,11 @@ jobs:
   js:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       # O glob do `node --test` pede o Node 22 ou mais novo.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Testes da interface (JS)
@@ -61,13 +68,15 @@ jobs:
   e2e:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Dependências do sistema
         run: |
           sudo apt-get update
           sudo apt-get install -y $SYSTEM_DEPS webkit2gtk-driver xvfb openbox xdotool
           sudo chmod 666 /dev/fuse
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
       - name: tauri-driver
         run: cargo install tauri-driver --locked --version 2.1.0
       - name: Ponta a ponta
@@ -81,7 +90,9 @@ jobs:
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Dependências
         run: integrations/debian-deps.sh
       - name: Dolphin

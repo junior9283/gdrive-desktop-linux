@@ -56,3 +56,18 @@ fn cli_open_pointer_only_opens_google_documents() {
     assert!(!status.success());
     assert_eq!(opened, None);
 }
+
+#[test]
+fn cli_open_pointer_refuses_an_oversized_file_before_reading_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let pointer = dir.path().join("grande.gdoc");
+    let mut body =
+        gdl_engine::gdocs::pointer_json("abc123", "application/vnd.google-apps.document", "a@b.c");
+    body.push_str(&" ".repeat(70 * 1024));
+    std::fs::write(&pointer, body).unwrap();
+
+    let (status, opened) = open_pointer(dir.path(), &pointer);
+
+    assert!(!status.success());
+    assert_eq!(opened, None);
+}

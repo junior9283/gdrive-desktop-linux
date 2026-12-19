@@ -217,7 +217,19 @@ impl Daemon {
                     .is_none_or(|e| e.screen_write(name, path, now))
             }
         };
-        let sync = Arc::new(sync.with_screen(Arc::new(screen)));
+        let rename_screen = {
+            let engine = Arc::downgrade(engine);
+            move |old: &str, new: &str| {
+                let now = gdl_common::time::now_ms();
+                if let Some(e) = engine.upgrade() {
+                    e.screen_rename(old, new, now);
+                }
+            }
+        };
+        let sync = Arc::new(
+            sync.with_screen(Arc::new(screen))
+                .with_rename_screen(Arc::new(rename_screen)),
+        );
         let stop = shutdown.child_token();
         let running = tokio::spawn({
             let (sync, stop, events) = (sync.clone(), stop.clone(), engine.subscribe());
@@ -580,7 +592,20 @@ impl Daemon {
     /// As pastas que outra não pode conter nem estar dentro: os dados do app, as montagens e as
     /// pastas de todas as contas (menos `except`, que está mudando de lugar).
     pub(super) async fn taken(&self, except: Option<i64>) -> Vec<PathBuf> {
-        let mut taken = vec![self.config.paths.data_dir.clone()];
+        // Tudo o que o app gerencia entra na lista: uma pasta do computador não pode conter
+        // nem estar dentro dos dados, da configuração, do estado, das miniaturas, da cache
+        // (inclusive a `ContentCachePath` configurada) nem de outra pasta sincronizada. Sem isso,
+        // a sincronização poderia subir arquivos da cache e apagá-los.
+        let mut taken = vec![
+            self.config.paths.data_dir.clone(),
+            self.config.paths.config_dir.clone(),
+            self.config.paths.state_dir.clone(),
+            self.config.paths.cache_dir.clone(),
+            self.config.paths.thumbnails_dir.clone(),
+        ];
+        if let Some(cache) = self.prefs().content_cache_path.clone() {
+            taken.push(cache);
+        }
         for (_, engine, mount) in self.folder_accounts().await {
             taken.push(mount);
             let pairs = engine.store().pairs().unwrap_or_default();

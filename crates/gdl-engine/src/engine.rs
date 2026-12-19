@@ -459,7 +459,7 @@ impl Engine {
 
     /// Confere um renomear de `old` para `new`: ganhar extensão de arquivo cifrado conta como
     /// um arquivo suspeito, no mesmo detector das gravações.
-    pub(crate) fn screen_rename(&self, old: &str, new: &str, now: i64) {
+    pub fn screen_rename(&self, old: &str, new: &str, now: i64) {
         if is_encrypted_name(new) && !is_encrypted_name(old) {
             self.observe_suspicious(now);
         }

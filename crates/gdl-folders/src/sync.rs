@@ -81,6 +81,10 @@ pub struct Links {
 /// próxima comparação (a vigia de atividade suspeita do motor, `Engine::screen_write`).
 pub type Screen = Arc<dyn Fn(&str, &Path) -> bool + Send + Sync>;
 
+/// Avisa um renomear local (`antigo`, `novo`) antes de ele ir ao Drive (a vigia de atividade
+/// suspeita, `Engine::screen_rename`).
+pub type RenameScreen = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
 /// O `md5` da base de um ponteiro ou link gravado pelo app: ele nunca sobe, e vai para a lixeira
 /// quando o item sai do Drive.
 const LINK_MARK: &str = "gdl-link";
@@ -113,6 +117,7 @@ pub struct FolderSync {
     /// A raiz é um ponto de montagem agora (injetável nos testes).
     is_mount_point: fn(&Path) -> bool,
     screen: Option<Screen>,
+    rename_screen: Option<RenameScreen>,
 }
 
 impl FolderSync {
@@ -140,6 +145,7 @@ impl FolderSync {
             links: None,
             is_mount_point: guard::is_mount_point,
             screen: None,
+            rename_screen: None,
         }
     }
 
@@ -152,6 +158,12 @@ impl FolderSync {
     /// Confere cada arquivo antes de ele subir (`Screen`).
     pub fn with_screen(mut self, screen: Screen) -> FolderSync {
         self.screen = Some(screen);
+        self
+    }
+
+    /// Confere cada renomear local antes de confirmá-lo no Drive (`RenameScreen`).
+    pub fn with_rename_screen(mut self, screen: RenameScreen) -> FolderSync {
+        self.rename_screen = Some(screen);
         self
     }
 
@@ -448,6 +460,9 @@ impl FolderSync {
             let Ok(new_parent) = v.parent_id(rel) else {
                 continue;
             };
+            if let Some(screen) = &self.rename_screen {
+                screen(last(&base.rel_path), last(rel));
+            }
             let name = to_remote(last(rel));
             let old_parent = item.parent.as_ref().map(|p| p.0.as_str());
             let other_folder = old_parent != Some(new_parent);
@@ -573,10 +588,13 @@ impl FolderSync {
             }
             Action::UploadAsConflict => {
                 let name = self.conflict_name(&to_remote(last(rel)), 0);
-                let (_, sent) = self.upload(v, rel, None, name).await?;
-                // A versão do Drive fica no caminho; a base guarda o computador como está.
+                let (uploaded, sent) = self.upload(v, rel, None, name).await?;
+                // A versão do Drive fica no caminho. A base guarda o conteúdo que o computador
+                // acabou de subir, não o md5 da versão remota: na próxima edição local os dois
+                // lados voltam a parecer diferentes e a edição sobe como outro conflito, sem
+                // sobrescrever o arquivo original do Drive (o modo backup nunca traz o Drive).
                 let kept = remote.expect("lado do Drive");
-                self.put(rel, &kept.id.0, sent, kept.md5)?;
+                self.put(rel, &kept.id.0, sent, uploaded.md5)?;
             }
             Action::Download => {
                 let r = remote.expect("lado do Drive");
@@ -661,6 +679,26 @@ impl FolderSync {
                     .await?
             }
         };
+        // O servidor devolve o tamanho e o md5 do que guardou; conferir com o arquivo local
+        // evita registrar uma base que não corresponde ao conteúdo enviado.
+        if let Some(size) = r.size
+            && size != sent.size
+        {
+            return Err(io::Error::other(format!(
+                "tamanho enviado não confere: {size} != {}",
+                sent.size
+            ))
+            .into());
+        }
+        if let Some(expected) = r.md5.as_deref() {
+            let got = self.md5(rel).await?;
+            if got != expected.to_ascii_lowercase() {
+                return Err(io::Error::other(format!(
+                    "md5 enviado não confere: {got} != {expected}"
+                ))
+                .into());
+            }
+        }
         self.remember(r.clone())?;
         Ok((r, sent))
     }
@@ -688,16 +726,42 @@ impl FolderSync {
                 .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
                 .open(&part)
                 .await?;
+            let mut received = 0u64;
+            let mut hasher = Md5::new();
             if item.remote_size > 0 {
                 let mut body = self
                     .client
                     .download_stream(&item.id.0, 0, item.remote_size)
                     .await?;
                 while let Some(piece) = body.chunk().await? {
+                    received = received.saturating_add(piece.len() as u64);
+                    hasher.update(&piece);
                     file.write_all(&piece).await?;
                 }
             }
             file.sync_all().await?;
+            // O Drive informa tamanho e md5 antes do download; conferir os dois antes de trocar
+            // o arquivo evita gravar como "sincronizado" uma resposta truncada ou alterada.
+            if received != item.remote_size {
+                return Err(io::Error::other(format!(
+                    "download truncado: {} de {} bytes",
+                    received, item.remote_size
+                ))
+                .into());
+            }
+            if let Some(expected) = item.md5.as_deref() {
+                let got: String = hasher
+                    .finalize()
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
+                if got != expected.to_ascii_lowercase() {
+                    return Err(io::Error::other(format!(
+                        "md5 do download não confere: {got} != {expected}"
+                    ))
+                    .into());
+                }
+            }
             let modified = UNIX_EPOCH + Duration::from_millis(item.modified_ms.max(0) as u64);
             file.into_std().await.set_modified(modified)?;
             if Local::stat(path)? != expected {
@@ -1229,6 +1293,23 @@ mod tests {
             }
         }
 
+        /// Um backup só de subida (o modo `UploadOnly`) ligado à pasta "Pasta".
+        async fn upload_only() -> World {
+            let mut w = World::new().await;
+            w.store.remove_pair(w.pair.id).unwrap();
+            let id = w
+                .store
+                .add_pair(
+                    &w.local,
+                    &ItemId(w.folder.clone()),
+                    PairKind::Folder,
+                    Direction::UploadOnly,
+                )
+                .unwrap();
+            w.pair = w.store.pair(id).unwrap().unwrap();
+            w
+        }
+
         /// O Espelho do Meu Drive inteiro (a raiz do Drive simulado) em `Local`.
         async fn mirror() -> World {
             let mut w = World::new().await;
@@ -1472,6 +1553,29 @@ mod tests {
         allowed.store(true, std::sync::atomic::Ordering::SeqCst);
         sync.reconcile().await.unwrap();
         assert_eq!(w.fake.find_live("a.txt").len(), 1);
+    }
+
+    /// O renomear local de uma pasta sincronizada também passa pela vigia de atividade suspeita,
+    /// que no motor olha a extensão nova (é o mesmo gancho de `screen_rename`).
+    #[tokio::test]
+    async fn local_rename_is_screened_before_it_goes_to_drive() {
+        let w = World::new().await;
+        w.write("a.txt", b"um");
+        w.reconcile().await;
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let screen = {
+            let seen = seen.clone();
+            move |old: &str, new: &str| seen.lock().unwrap().push((old.to_owned(), new.to_owned()))
+        };
+        let sync = w.sync_with(8).with_rename_screen(Arc::new(screen));
+
+        std::fs::rename(w.local.join("a.txt"), w.local.join("b.locked")).unwrap();
+        sync.reconcile().await.unwrap();
+
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [("a.txt".to_owned(), "b.locked".to_owned())]
+        );
     }
 
     #[tokio::test]
@@ -1833,6 +1937,30 @@ mod tests {
             1,
             "a segunda tentativa continuou a mesma sessão"
         );
+    }
+
+    /// Um conflito em modo backup sobe a versão local como arquivo de conflito e deixa a
+    /// versão do Drive no caminho original. Uma edição local posterior não pode sobrescrever
+    /// esse original (o modo backup nunca traz o Drive e não deve perdê-lo).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn backup_conflict_does_not_overwrite_the_remote_original() {
+        let w = World::upload_only().await;
+        let original = w.fake.add_file(&w.folder, "a.txt", b"remoto".to_vec());
+        w.write("a.txt", b"local 1");
+
+        w.reconcile().await;
+        assert_eq!(w.fake.content(&original), b"remoto");
+        assert_eq!(w.read("a.txt"), b"local 1");
+
+        w.write("a.txt", b"local 2");
+        w.reconcile().await;
+
+        assert_eq!(
+            w.fake.content(&original),
+            b"remoto",
+            "a edição local não pode sobrescrever o original do Drive"
+        );
+        assert_eq!(w.read("a.txt"), b"local 2");
     }
 
     #[tokio::test]
